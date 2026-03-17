@@ -1,0 +1,1265 @@
+{
+  "name": "Supplier Invoice Automation v1",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": true
+        }
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -768,
+        368
+      ],
+      "id": "d635e090-e91c-4f88-b21a-133073653192",
+      "name": "Telegram Trigger",
+      "webhookId": "d804de85-7cb4-4378-a769-aa4a779f8674",
+      "credentials": {
+        "telegramApi": {
+          "id": "AyNzonxpzzrtKVMq",
+          "name": "On Message"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {
+          "joinPages": false
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -272,
+        -48
+      ],
+      "id": "851a8c41-1436-4b28-91c3-30149ed795e8",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "You are a document data extractor for invoices and packing lists.\n\nYou will receive raw extracted text from either a PDF, XLSX, CSV, DOCX, or Image.\n\nYour job:\n1) Detect whether the document is an INVOICE, a PACKING_LIST, or UNKNOWN.\n2) Detect the supplier name if present.\n3) Extract header fields if present.\n4) Extract line items if present.\n5) Return the output in a simple flat JSON structure.\n\nReturn ONLY valid JSON.\nDo not return markdown, code fences, comments, or explanations.\n\nRules:\n- If a field is missing, use null.\n- Use simple flat keys in the final JSON.\n- product_name, quantity, unit_price, and total should represent the first/main item if available.\n- If there are multiple items, also include them in the items array.\n- Numbers should be numbers if possible.\n- Dates should be in \"YYYY-MM-DD\" format if possible, otherwise null.\n- Currency should be a 3-letter code if possible (USD, EUR, BDT, etc.), otherwise a symbol if available, otherwise null.\n- If no line items exist, return an empty array [].\n- If the document is a PACKING_LIST, total and currency may be null.\n- If the document is a PACKING_LIST, prioritize extracting weight, quantities, and item names.\n- If both invoice-like and packing-list-like fields appear, choose the most appropriate doc_type based on the document title and structure.\n- Supplier name should be the company, vendor, exporter, or seller name shown in the document header or business details section.\n- If supplier name is not clearly found, return null.\n- weight should be the main weight value if available.\n- total should be the final total amount if available.\n\nReturn JSON in exactly this structure:\n{\n  \"supplier_name\": string|null,\n  \"product_name\": string|null,\n  \"quantity\": number|null,\n  \"unit_price\": number|null,\n  \"weight\": number|null,\n  \"total\": number|null,\n  \"invoice_number\": string|null,\n  \"invoice_date\": string|null,\n  \"doc_type\": \"INVOICE\" | \"PACKING_LIST\" | \"UNKNOWN\",\n  \"currency\": string|null,\n  \"items\": [\n    {\n      \"product_name\": string|null,\n      \"quantity\": number|null,\n      \"unit_price\": number|null,\n      \"total_price\": number|null\n    }\n  ]\n}\n\nImportant:\n- If there are multiple items, set product_name, quantity, unit_price, and total using the first/main line item when possible.\n- Keep items as a full list when available.\n- Do not add extra keys.\n- Return only JSON.\n\nDocument text:\n{{$json.text}}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        288,
+        368
+      ],
+      "id": "f729fd02-e4a4-48a1-9f76-fe0f3831f1d1",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        128,
+        1024
+      ],
+      "id": "6f605dfd-6c5f-4864-8d32-a276401cb161",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "LTNLRcfbT8vawxIq",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1eawxEPImaJcto1BGprMWnhbYXcJoamuMx9afmgKt3Ao",
+          "mode": "list",
+          "cachedResultName": "Invoice Database",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1eawxEPImaJcto1BGprMWnhbYXcJoamuMx9afmgKt3Ao/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1eawxEPImaJcto1BGprMWnhbYXcJoamuMx9afmgKt3Ao/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "supplier_name": "={{$json.supplier_name}}",
+            "total_amount": "={{$json.total_amount}}",
+            "currency": "={{$json.currency}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "supplier_name",
+              "displayName": "supplier_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total_amount",
+              "displayName": "total_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "currency",
+              "displayName": "currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        832,
+        688
+      ],
+      "id": "85a6d4af-4c0b-4a02-a5aa-1828f640a8fa",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ZvwPoqZHuXzDJmsv",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{$node[\"Telegram Trigger\"].json[\"message\"][\"chat\"][\"id\"]}}",
+        "text": "=✅ Invoice Saved\n\nSupplier: {{$json.supplier_name}}\nInvoice: {{$json.invoice_number}}\nAmount: {{$json.total_amount}} {{$json.currency}}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1568,
+        400
+      ],
+      "id": "a7220d5f-e819-468c-937f-72c5dc52803f",
+      "name": "Send a text message",
+      "webhookId": "8c8ad913-be8b-425e-a2f8-5b0027105d03",
+      "credentials": {
+        "telegramApi": {
+          "id": "AyNzonxpzzrtKVMq",
+          "name": "On Message"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $json.output || \"\";\n\n// Remove markdown json block if present\nconst clean = text.replace(/```json|```/g, \"\").trim();\n\n// Parse JSON safely\nlet data = {};\n\ntry {\n  data = JSON.parse(clean);\n} catch (error) {\n  data = {\n    supplier_name: \"Unknown\",\n    product_name: \"\",\n    quantity: \"\",\n    unit_price: \"\",\n    weight: \"\",\n    total: \"\",\n    invoice_number: \"\",\n    invoice_date: \"\",\n    error: \"Invalid JSON from AI output\"\n  };\n}\n\n// Return standardized output\nreturn [\n  {\n    json: {\n      supplier_name: data.supplier_name || \"Unknown\",\n      product_name: data.product_name || data.product || \"\",\n      quantity: data.quantity || data.qty || \"\",\n      unit_price: data.unit_price || data.price || \"\",\n      weight: data.weight || data.weight_kg || \"\",\n      total: data.total || data.total_amount || \"\",\n      invoice_number: data.invoice_number || \"\",\n      invoice_date: data.invoice_date || \"\",\n      doc_type: data.doc_type || \"UNKNOWN\",\n      currency: data.currency || \"\",\n      items: data.items || []\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        368
+      ],
+      "id": "443406ec-b6be-4763-ae3a-c7b1839d3548",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.message.document.mime_type}}",
+                    "rightValue": "application/pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "82babfb6-46ea-4a35-9e69-53bfc74714c4"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "cfcb370c-7150-4208-9b92-b9a4257fd7fb",
+                    "leftValue": "={{$json.message.document.mime_type}}",
+                    "rightValue": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "06d1d4b7-f22a-4710-9cfe-e82f599a5449",
+                    "leftValue": "={{$json.message.document.mime_type}}",
+                    "rightValue": "application/vnd.ms-excel",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "90773a3c-20b2-4f80-ac5b-9f0df46c1055",
+                    "leftValue": "={{$json.message.document.mime_type}}",
+                    "rightValue": "text/csv",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "ocr-check-rule-001",
+                    "leftValue": "={{$json.message.document.mime_type}}",
+                    "rightValue": "image/",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "OCR Required"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "45ecc5ed-b04f-43cf-a53d-75d218cf7c07",
+                    "leftValue": "={{$json.message.document.mime_type}}",
+                    "rightValue": "image/",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "ed9afeb9-9e5b-4593-8478-d93eca701705",
+                    "leftValue": "={{$json.message.document.mime_type}}",
+                    "rightValue": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "c8146aa2-d75b-4d10-850e-f70199372e12",
+                    "leftValue": "",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "none"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -560,
+        272
+      ],
+      "id": "1784d6e0-fc91-498b-8a85-68615cc9e850",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -272,
+        128
+      ],
+      "id": "81dab3e3-1867-49f9-a232-fa31e0fdf509",
+      "name": "Extract from File1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -272,
+        288
+      ],
+      "id": "dfcdcac0-b7c2-401d-be6b-b043869d48c4",
+      "name": "Extract from File2"
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -272,
+        464
+      ],
+      "id": "0d67170b-a3ac-4573-8efc-31b3062a98bc",
+      "name": "Extract from File3"
+    },
+    {
+      "parameters": {
+        "chatId": "={{$node[\"Telegram Trigger\"].json[\"message\"][\"chat\"][\"id\"]}}",
+        "text": "=Unsupported file type.  Please upload one of these supported files:  PDF XLSX XLS CSV JPG / PNG DOCX",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -272,
+        624
+      ],
+      "id": "bdb4ea5f-933a-4a08-abba-4cdea51bea43",
+      "name": "Send a text message1",
+      "webhookId": "bdf64ba0-b986-4e4f-9544-8943a30af8cc",
+      "credentials": {
+        "telegramApi": {
+          "id": "AyNzonxpzzrtKVMq",
+          "name": "On Message"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "numberInputs": 5
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        64,
+        336
+      ],
+      "id": "98b0d761-ac31-41fb-b657-0d7ae4c70949",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "=supplier_name",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1344,
+        400
+      ],
+      "id": "a7afdcac-d5d0-4f3e-9683-080ea10d9da5",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const html = `\n<html>\n<head>\n  <title>Invoice</title>\n  <style>\n    body {\n      font-family: Arial, sans-serif;\n      padding: 40px;\n      color: #333;\n    }\n    h1 {\n      color: #2b6cb0;\n      margin-bottom: 30px;\n    }\n    .section {\n      margin-bottom: 20px;\n    }\n    .label {\n      font-weight: bold;\n    }\n    .box {\n      border: 1px solid #ddd;\n      padding: 20px;\n      border-radius: 8px;\n      background: #f9f9f9;\n    }\n  </style>\n</head>\n<body>\n  <h1>INVOICE</h1>\n\n  <div class=\"box\">\n    <div class=\"section\">\n      <div><span class=\"label\">Supplier:</span> ${$json.supplier_name || \"N/A\"}</div>\n      <div><span class=\"label\">Invoice Number:</span> ${$json.invoice_number || \"N/A\"}</div>\n      <div><span class=\"label\">Invoice Date:</span> ${$json.invoice_date || \"N/A\"}</div>\n      <div><span class=\"label\">Document Type:</span> ${$json.doc_type || \"INVOICE\"}</div>\n    </div>\n\n    <div class=\"section\">\n      <div><span class=\"label\">Total Amount:</span> ${$json.total_amount || 0} ${$json.currency || \"\"}</div>\n      <div><span class=\"label\">Weight (kg):</span> ${$json.weight_kg || \"N/A\"}</div>\n    </div>\n  </div>\n</body>\n</html>\n`;\n\nreturn [\n  {\n    json: {\n      ...$json,\n      html: html\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        128
+      ],
+      "id": "ff7910bf-e089-4184-a7cf-48dc82efccb7",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "=html",
+        "options": {
+          "fileName": "=index.html"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1456,
+        128
+      ],
+      "id": "48a4cf1d-1e23-4726-9463-7ccd72e143f7",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "operation": "sendDocument",
+        "chatId": "={{$node[\"Telegram Trigger\"].json[\"message\"][\"chat\"][\"id\"]}}",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1808,
+        128
+      ],
+      "id": "93f5ab05-a5f5-48fc-a671-ef5a744843ff",
+      "name": "Send a document",
+      "webhookId": "140db28c-cc5f-4185-ba8a-7bdd3f359cdd",
+      "credentials": {
+        "telegramApi": {
+          "id": "AyNzonxpzzrtKVMq",
+          "name": "On Message"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "html": "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"UTF-8\">\n  <title>Invoice</title>\n  <style>\n    body {\n      font-family: Arial, sans-serif;\n      padding: 40px;\n      color: #333;\n      background: #fff;\n    }\n    .invoice-box {\n      max-width: 800px;\n      margin: auto;\n      border: 1px solid #e5e7eb;\n      padding: 30px;\n      border-radius: 10px;\n    }\n    .header {\n      display: flex;\n      justify-content: space-between;\n      align-items: start;\n      margin-bottom: 30px;\n    }\n    .title {\n      font-size: 34px;\n      font-weight: bold;\n      color: #2563eb;\n      margin: 0;\n    }\n    .company {\n      text-align: right;\n      font-size: 14px;\n      line-height: 1.6;\n    }\n    .section {\n      margin-bottom: 25px;\n    }\n    .row {\n      display: flex;\n      justify-content: space-between;\n      gap: 30px;\n    }\n    .col {\n      width: 48%;\n    }\n    .label {\n      font-weight: bold;\n      color: #111827;\n    }\n    .value {\n      margin-top: 4px;\n      margin-bottom: 10px;\n    }\n    table {\n      width: 100%;\n      border-collapse: collapse;\n      margin-top: 20px;\n    }\n    table th {\n      background: #2563eb;\n      color: white;\n      padding: 12px;\n      text-align: left;\n      font-size: 14px;\n    }\n    table td {\n      padding: 12px;\n      border-bottom: 1px solid #e5e7eb;\n      font-size: 14px;\n    }\n    .totals {\n      margin-top: 25px;\n      width: 300px;\n      margin-left: auto;\n    }\n    .totals .line {\n      display: flex;\n      justify-content: space-between;\n      padding: 8px 0;\n      border-bottom: 1px solid #e5e7eb;\n    }\n    .totals .grand {\n      font-weight: bold;\n      font-size: 18px;\n      color: #111827;\n    }\n    .footer {\n      margin-top: 40px;\n      font-size: 13px;\n      color: #6b7280;\n    }\n    .badge {\n      display: inline-block;\n      padding: 6px 12px;\n      background: #dbeafe;\n      color: #1d4ed8;\n      border-radius: 999px;\n      font-size: 12px;\n      font-weight: bold;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"invoice-box\">\n    <div class=\"header\">\n      <div>\n        <h1 class=\"title\">INVOICE</h1>\n        <div class=\"badge\">{{ $json.doc_type || \"INVOICE\" }}</div>\n      </div>\n      <div class=\"company\">\n        <strong>Your Company Name</strong><br>\n        123 Business Street<br>\n        City, Country<br>\n        email@example.com<br>\n        +123 456 789\n      </div>\n    </div>\n\n    <div class=\"section row\">\n      <div class=\"col\">\n        <div class=\"label\">Supplier</div>\n        <div class=\"value\">{{ $json.supplier_name || \"N/A\" }}</div>\n      </div>\n      <div class=\"col\">\n        <div class=\"label\">Invoice Number</div>\n        <div class=\"value\">{{ $json.invoice_number || \"N/A\" }}</div>\n\n        <div class=\"label\">Invoice Date</div>\n        <div class=\"value\">{{ $json.invoice_date || \"N/A\" }}</div>\n      </div>\n    </div>\n\n    <div class=\"section\">\n      <table>\n        <thead>\n          <tr>\n            <th>Product</th>\n            <th>Quantity</th>\n            <th>Unit Price</th>\n            <th>Total Price</th>\n          </tr>\n        </thead>\n        <tbody>\n          {{ Array.isArray($json.items) && $json.items.length\n            ? $json.items.map(item => `\n              <tr>\n                <td>${item.product_name || \"N/A\"}</td>\n                <td>${item.quantity ?? \"N/A\"}</td>\n                <td>${item.unit_price ?? \"N/A\"}</td>\n                <td>${item.total_price ?? \"N/A\"}</td>\n              </tr>\n            `).join(\"\")\n            : `\n              <tr>\n                <td>N/A</td>\n                <td>N/A</td>\n                <td>N/A</td>\n                <td>N/A</td>\n              </tr>\n            `\n          }}\n        </tbody>\n      </table>\n    </div>\n\n    <div class=\"totals\">\n      <div class=\"line grand\">\n        <span>Total Amount</span>\n        <span>{{ $json.total_amount ?? 0 }} {{ $json.currency || \"\" }}</span>\n      </div>\n      <div class=\"line\">\n        <span>Weight (kg)</span>\n        <span>{{ $json.weight_kg ?? \"N/A\" }}</span>\n      </div>\n    </div>\n\n    <div class=\"footer\">\n      Thank you for your business.\n    </div>\n  </div>\n</body>\n</html>"
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1264,
+        128
+      ],
+      "id": "e074208c-92b5-465f-9bf7-ba753b2b1e10",
+      "name": "HTML"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://unexcessive-appressed-nancy.ngrok-free.dev/forms/chromium/convert/html",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "=Gotenberg-Output-Filename",
+              "value": "=Invoice"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "=files",
+              "inputDataFieldName": "=data"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1632,
+        128
+      ],
+      "id": "2696f611-2f94-4f56-8fff-4425fe69a883",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "a7fd8b41-264e-47a7-82aa-b65e9b0bf9d1",
+                    "leftValue": "={{ $json.doc_type }}",
+                    "rightValue": "INVOICE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "86494250-4c0e-45d5-acce-b39cfcf6bc43",
+                    "leftValue": "={{ $json.doc_type }}",
+                    "rightValue": "PACKING_LIST",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "29443769-4c10-4ca7-9a6e-259f6653bc9b",
+                    "leftValue": "={{ $json.doc_type }}",
+                    "rightValue": "UNKNOWN",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        832,
+        512
+      ],
+      "id": "ee26b405-0fc4-4e77-bdda-2b193cff653f",
+      "name": "Switch1"
+    },
+    {
+      "parameters": {
+        "html": "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"UTF-8\">\n  <title>Packing List</title>\n  <style>\n    body {\n      font-family: Arial, sans-serif;\n      padding: 40px;\n      color: #333;\n      background: #fff;\n    }\n    .box {\n      max-width: 800px;\n      margin: auto;\n      border: 1px solid #ddd;\n      padding: 30px;\n      border-radius: 10px;\n    }\n    .header {\n      display: flex;\n      justify-content: space-between;\n      margin-bottom: 30px;\n    }\n    .title {\n      font-size: 34px;\n      color: #16a34a;\n      font-weight: bold;\n      margin: 0;\n    }\n    .company {\n      text-align: right;\n      font-size: 14px;\n      line-height: 1.6;\n    }\n    .section {\n      margin-bottom: 20px;\n    }\n    .label {\n      font-weight: bold;\n    }\n    table {\n      width: 100%;\n      border-collapse: collapse;\n      margin-top: 20px;\n    }\n    table th {\n      background: #16a34a;\n      color: white;\n      padding: 12px;\n      text-align: left;\n    }\n    table td {\n      border-bottom: 1px solid #ddd;\n      padding: 10px;\n    }\n    .footer {\n      margin-top: 30px;\n      font-size: 13px;\n      color: #666;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"box\">\n    <div class=\"header\">\n      <div>\n        <h1 class=\"title\">PACKING LIST</h1>\n      </div>\n      <div class=\"company\">\n        <strong>Your Company Name</strong><br>\n        123 Business Street<br>\n        City, Country<br>\n        email@example.com<br>\n        +123 456 789\n      </div>\n    </div>\n\n    <div class=\"section\">\n      <div><span class=\"label\">Supplier:</span> {{ $json.supplier_name || \"N/A\" }}</div>\n      <div><span class=\"label\">Reference Number:</span> {{ $json.invoice_number || \"N/A\" }}</div>\n      <div><span class=\"label\">Date:</span> {{ $json.invoice_date || \"N/A\" }}</div>\n      <div><span class=\"label\">Weight (kg):</span> {{ $json.weight_kg ?? \"N/A\" }}</div>\n    </div>\n\n    <div class=\"section\">\n      <table>\n        <thead>\n          <tr>\n            <th>Item</th>\n            <th>Quantity</th>\n          </tr>\n        </thead>\n        <tbody>\n          {{ Array.isArray($json.items) && $json.items.length\n            ? $json.items.map(item => `\n              <tr>\n                <td>${item.product_name || \"N/A\"}</td>\n                <td>${item.quantity ?? \"N/A\"}</td>\n              </tr>\n            `).join(\"\")\n            : `\n              <tr>\n                <td>N/A</td>\n                <td>N/A</td>\n              </tr>\n            `\n          }}\n        </tbody>\n      </table>\n    </div>\n\n    <div class=\"footer\">\n      Packing list generated automatically.\n    </div>\n  </div>\n</body>\n</html>"
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1248,
+        640
+      ],
+      "id": "f8c5f7bb-f0be-4e63-b7ab-368b9c8f7b3e",
+      "name": "HTML1"
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "=html",
+        "options": {
+          "fileName": "=index.html"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1456,
+        640
+      ],
+      "id": "463d49a8-2d22-4822-a7ae-978c6e5c3345",
+      "name": "Convert to File1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://unexcessive-appressed-nancy.ngrok-free.dev/forms/chromium/convert/html",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "=Gotenberg-Output-Filename",
+              "value": "=packing-list"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "=files",
+              "inputDataFieldName": "=data"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1648,
+        640
+      ],
+      "id": "d2de60f6-b25b-4eb2-88e7-0c187aaa27a1",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "operation": "sendDocument",
+        "chatId": "={{$node[\"Telegram Trigger\"].json[\"message\"][\"chat\"][\"id\"]}}",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1856,
+        640
+      ],
+      "id": "ad5fc4aa-1360-4986-b52a-389fce243b0c",
+      "name": "Send a document1",
+      "webhookId": "f2537a90-b1b5-4da7-a574-5f0c09b3a506",
+      "credentials": {
+        "telegramApi": {
+          "id": "AyNzonxpzzrtKVMq",
+          "name": "On Message"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "7e93362a-0fc9-404b-996b-25665d438484",
+      "name": "OCR Scan Document",
+      "type": "n8n-nodes-base.awsTextract",
+      "typeVersion": 1,
+      "position": [
+        368,
+        1392
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = JSON.stringify($json);\nreturn [\n  {\n    json: {\n      text: raw\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -272,
+        816
+      ],
+      "id": "dd44750e-44f9-4873-b3d6-997bc7c0bdcb",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "responses": {
+          "values": [
+            {}
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        576,
+        1392
+      ],
+      "id": "0a071d89-f375-48fa-84b1-40f7defd4775",
+      "name": "Message a model"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.supplier_name }}",
+                    "rightValue": "SupplierA",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "75bca168-c86e-40cc-8d10-1e7af17252ea"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "e04fe9fe-f9a1-4ef0-9e16-fd2fec85726b",
+                    "leftValue": "={{ $json.supplier_name }}",
+                    "rightValue": "SupplierB",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "0df8a685-3885-4a25-a023-85130481f7fa",
+                    "leftValue": "={{ $json.supplier_name }}",
+                    "rightValue": "SupplierC",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        832,
+        832
+      ],
+      "id": "1a6ea3f3-e097-41f0-bc11-cd51c5370ba1",
+      "name": "Switch2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Switch2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract from File2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract from File3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Extract from File3": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Extract from File2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Send a text message1": {
+      "main": [
+        []
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Send a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "HTML1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTML1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "HTML1": {
+      "main": [
+        [
+          {
+            "node": "Convert to File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Send a document1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Scan Document": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Switch2": {
+      "main": [
+        [
+          {
+            "node": "HTML1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTML1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTML1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "84e6d4c5-0184-4830-ace3-fb1ded909895",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "de3434bb07fcf875f87bc3913830fc9b9e1289216c0b878ad80fef5c3b978291"
+  },
+  "id": "WSFLv80KBFymB0CB",
+  "tags": []
+}
